@@ -85,6 +85,16 @@ summary:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid
                     <div class="detail">
                         @if($modern)<p>{{ $check['category'] }}</p>@endif
                         <p>{{ $check['evidence'] }}</p>
+                        @if(!empty($check['elements']))
+                            <p>Matching tags from the fetched HTML. Formatting may differ from the source.</p>
+                            @foreach($check['elements'] as $element)
+                                <small>Response line {{ $element['line'] }}@if($element['truncated']) · Tag shortened @endif</small>
+                                <pre><code>{{ $element['html'] }}</code></pre>
+                            @endforeach
+                            @if($check['element_count'] > count($check['elements']))
+                                <p>Showing the first {{ count($check['elements']) }} of {{ $check['element_count'] }} matching tags.</p>
+                            @endif
+                        @endif
                         @if($modern || $check['status'] !== 'pass')<p>{{ $check['fix'] }}</p>@endif
                         @if($modern)<small>Official CLI: retrieve {{ $check['guide'] }}</small>@endif
                     </div>

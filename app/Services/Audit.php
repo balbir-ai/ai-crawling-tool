@@ -73,6 +73,49 @@ class Audit {
                 $speed['message'] = 'Could not reach PageSpeed Insights within the time limit.';
             }
         }
-        return compact('url','final','data','checks','bots','score','modern','agentic','speed')+['robots'=>$rb,'chain'=>$base['chain'],'limitations'=>['Local user-agent simulation only. No guarantee of actual AI access, indexing or citations.','Robots matching is a simplified parser; percent-encoded equivalence and provider-specific behavior are not fully modeled.','Text coverage compares unique whitespace tokens against the baseline HTML, not rendered page completeness.','No sitemap membership, real browser rendering, provider API or authenticated page checks in this version.']];
+        $html = $this->parse($base['body']);
+        $this->addElementEvidence($checks, $html, [
+            'Image alt attributes' => '//img[not(@alt)]',
+        ]);
+        $this->addElementEvidence($modern['checks'], $html, [
+            'Image alternatives' => '//img[not(@alt)]',
+            'Image size attributes' => '//img[not(@width) or not(@height)]',
+        ]);
+
+        return compact('url','final','data','checks','bots','score','modern','agentic','speed')+[
+            'robots' => $rb,
+            'chain' => $base['chain'],
+            'limitations' => [
+                'Live checks fetch the submitted page and its robots.txt. Use the Technical checklist to review response status, indexing directives and affected HTML.',
+                'Crawler probes send real HTTP requests from this server using crawler user-agent strings. The crawler matrix reports the observed responses and the parsed robots policy.',
+                'To confirm an actual crawler visit, check the site’s server logs and verify the caller using the provider’s published verification method. Use provider tools to verify indexing or citations where available.',
+                'Content checks use the initial HTML response. Browser-rendered content, sitemap membership and authenticated pages require separate verification.',
+            ],
+        ];
+    }
+
+    private function addElementEvidence(array &$checks, DOMXPath $html, array $selectors): void
+    {
+        foreach ($checks as &$check) {
+            $selector = $selectors[$check['name']] ?? null;
+            if ($selector === null) {
+                continue;
+            }
+            $elements = $html->query($selector);
+            $check['element_count'] = $elements->length;
+            $check['elements'] = [];
+            foreach ($elements as $index => $element) {
+                if ($index >= 50) {
+                    break;
+                }
+                $markup = $element->ownerDocument->saveHTML($element);
+                $check['elements'][] = [
+                    'line' => $element->getLineNo(),
+                    'html' => mb_strimwidth($markup, 0, 4000, '…', 'UTF-8'),
+                    'truncated' => mb_strwidth($markup, 'UTF-8') > 4000,
+                ];
+            }
+        }
+        unset($check);
     }
 }
